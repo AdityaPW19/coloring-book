@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e78b42">
+  <title>Coloring Book</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="drawing.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main id="desk" class="desk" data-screen="home" aria-label="Coloring Book">
+    <section id="home" class="scene home-scene" aria-label="Main menu">
+      <div class="cover">
+        <img class="book-cover art" src="ui_assets/main-menu-cover-book.png" alt="">
+        <h1 class="title"><img class="art" src="ui_assets/Cheerful Rainbow Coloring Book Sticker title.png" alt="Coloring Book"></h1>
+        <div id="friends" class="friends">
+          <img class="art" src="ui_assets/home-peek-book-cover-graphic/Kawaii Friends Peek Over Storybook.png" alt="">
+          <button id="doodle" class="doodle icon-button" aria-label="Change doodle"></button>
+          <button id="play" class="play icon-button" aria-label="Play">
+            <img src="ui_assets/cta/play-button-home.png" alt="">
+          </button>
+        </div>
+        <button id="open-gallery" class="open-gallery icon-button" aria-label="My drawings">
+          <img src="ui_assets/cta/previous-drawings-cta.png" alt="">
+        </button>
+      </div>
+    </section>
+
+    <img class="desk-crayons art" src="ui_assets/crayons_main-menu_cutout.png" alt="">
+    <img class="desk-clips art" src="ui_assets/clips_cutout.png" alt="">
+
+    <section id="studio" class="scene studio-scene" aria-label="Coloring page" inert>
+      <nav class="page-nav" aria-label="Coloring book pages">
+        <button id="previous" class="icon-button arrow" aria-label="Previous page"><img src="ui_assets/cta/left-arrow.png" alt=""></button>
+        <button id="studio-home" class="icon-button back-home" aria-label="Home"><img src="ui_assets/cta/home-cta-graphic.png" alt=""></button>
+        <button id="next" class="icon-button arrow" aria-label="Next page"><img src="ui_assets/cta/right-arrow.png" alt=""></button>
+      </nav>
+      <div class="drawing-book">
+        <img class="book-paper art" src="ui_assets/blank_book_transparent.png" alt="">
+        <div class="paper">
+          <div id="drawing-viewport" class="drawing-viewport">
+            <canvas id="drawing" width="560" height="660" aria-label="Coloring picture"></canvas>
+            <p id="page-status" class="page-status" role="status"></p>
+            <div id="turn-underlay" class="turn-underlay" aria-hidden="true" hidden></div>
+            <div id="page-turn" class="page-turn" aria-hidden="true" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="supply-box">
+        <div class="drawing-options">
+          <div class="size-control" id="size-control">
+            <span class="size-dot small" aria-hidden="true"></span>
+            <div class="size-slider">
+              <div class="size-track" aria-hidden="true"><span></span></div>
+              <div class="size-preview" aria-hidden="true"></div>
+              <input id="brush-size" type="range" min="10" max="66" value="28" aria-label="Brush size">
+            </div>
+            <span class="size-dot large" aria-hidden="true"></span>
+          </div>
+          <button id="undo" class="undo icon-button" aria-label="Undo" disabled>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M12 7 5 14l7 7m-7-7h14a6.5 6.5 0 0 1 0 13h-3"/>
+              <path d="M12 7 5 14l7 7m-7-7h14a6.5 6.5 0 0 1 0 13h-3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="tools" role="group" aria-label="Drawing tools">
+          <button class="tool icon-button" data-tool="crayon" aria-label="Crayon" aria-pressed="true"><img src="ui_assets/cta/crayon-highlighted.png" alt=""></button>
+          <button class="tool icon-button" data-tool="paint-brush" aria-label="Paint brush" aria-pressed="false"><img src="ui_assets/cta/paint-brush.png" alt=""></button>
+          <button class="tool icon-button" data-tool="paint-bucket" aria-label="Paint bucket" aria-pressed="false"><img src="ui_assets/cta/paint-bucket.png" alt=""></button>
+          <button class="tool icon-button" data-tool="eraser" aria-label="Eraser" aria-pressed="false"><img src="ui_assets/cta/eraser.png" alt=""></button>
+        </div>
+        <div class="palette" id="palette" role="group" aria-label="Paint colors"></div>
+      </div>
+    </section>
+
+    <section id="gallery" class="scene gallery-scene" aria-label="My drawings" inert>
+      <button id="gallery-home" class="icon-button arrow gallery-back" aria-label="Back to home"><img src="ui_assets/cta/left-arrow.png" alt=""></button>
+      <div class="gallery-book">
+        <img class="gallery-sun art" src="ui_assets/sun_clouds_cutout.png" alt="">
+        <img class="book-paper art" src="ui_assets/blank_book_transparent.png" alt="">
+        <div class="gallery-paper">
+          <h2>My Drawings</h2>
+          <div id="gallery-scroll" class="gallery-scroll" tabindex="0" aria-label="Saved drawings">
+            <div id="gallery-grid" class="gallery-grid"></div>
+            <div id="gallery-empty" class="gallery-empty" hidden>
+              <img src="ui_assets/home-peek-book-cover-graphic/heart-doodle.png" alt="">
+              <p>Your drawings go here!</p>
+            </div>
+          </div>
+          <span class="gallery-flower" aria-hidden="true">✿</span>
+        </div>
+      </div>
+    </section>
+
+    <button id="sound" class="icon-button sound" aria-label="Sound" aria-pressed="true"><img src="ui_assets/cta/sound-on.png" alt=""></button>
+    <canvas id="flowers" class="flowers" aria-hidden="true"></canvas>
+    <div id="announcement" class="sr-only" aria-live="polite"></div>
+    <audio id="music" src="audio/babyboo13-cute-kawaii-lofi.mp3" preload="none" loop></audio>
+    <audio id="finished-sound" src="audio/drawing-complete.mp3" preload="none"></audio>
+  </main>
+</body>
+</html>
