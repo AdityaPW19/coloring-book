@@ -386,7 +386,7 @@ function openStudio(id = readSetting("page", null)) {
 function savePage() {
   if (!current) return;
   const visible = drawing.hasPaint();
-  const record = drawing.actions.length ? {
+  const record = drawing.actions.length || hasCelebrated ? {
     id: current.id,
     title: current.title,
     actions: [...drawing.actions],
@@ -431,14 +431,13 @@ function cancelAdvance() {
 
 function commit(erasing = false) {
   guide.painted(drawing.actions.at(-1));
-  if (erasing) {
-    if (hasCelebrated && !drawing.isComplete()) hasCelebrated = false;
-  } else if (!guide.active && !hasCelebrated && drawing.isComplete()) {
+  if (!erasing && !guide.active && !hasCelebrated && drawing.isComplete()) {
     hasCelebrated = true;
     celebrate();
     advanceTimer = setTimeout(() => {
+      advanceTimer = 0;
       if (screen === "studio" && !busy) openPage({ step: 1 });
-    }, reduceMotion.matches ? 850 : 1650);
+    }, 1000);
   }
   savePage();
 }
@@ -759,7 +758,6 @@ $("undo").addEventListener("click", () => {
   finishDraft(true);
   drawing.actions.pop();
   drawing.replay();
-  if (!drawing.isComplete()) hasCelebrated = false;
   savePage();
   sound.play("tap");
 });
