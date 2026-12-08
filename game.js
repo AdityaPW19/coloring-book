@@ -4,6 +4,8 @@ const $ = id => document.getElementById(id);
 const desk = $("desk");
 const viewport = $("drawing-viewport");
 const drawing = new DrawingPage($("drawing"));
+const MAX_PAGE_ZOOM = 3;
+const pageView = { zoom: 1, x: 0, y: 0 };
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const palette = [
   ["Red", "#f04450", "#ac183f"],
@@ -292,6 +294,7 @@ function clearTurn() {
 function snapshotPage() {
   const snapshot = makeCanvas();
   snapshot.getContext("2d").drawImage(drawing.canvas, 0, 0);
+  snapshot.style.transform = drawing.canvas.style.transform;
   return snapshot;
 }
 
@@ -342,6 +345,7 @@ async function openPage({ id, step = 0 } = {}) {
       position = nextPosition;
       current = asset;
       drawing.open(page, saved?.actions);
+      setPageView(1, 0, 0);
       if (outgoing) animateTurn(outgoing, step < 0);
       hasCelebrated = saved?.celebrated || false;
       writeSetting("page", asset.id);
@@ -465,11 +469,11 @@ function updateSizeControl() {
 }
 
 function canvasPoint(event, clamp = false) {
-  // Account for the letterboxing around the fitted canvas.
+  // Undo the view transform and the letterboxing before painting.
   const rect = viewport.getBoundingClientRect();
-  const scale = Math.min(rect.width / PAGE_WIDTH, rect.height / PAGE_HEIGHT);
-  const x = (event.clientX - rect.left - (rect.width - PAGE_WIDTH * scale) / 2) / scale;
-  const y = (event.clientY - rect.top - (rect.height - PAGE_HEIGHT * scale) / 2) / scale;
+  const scale = Math.min(rect.width / PAGE_WIDTH, rect.height / PAGE_HEIGHT) * pageView.zoom;
+  const x = (event.clientX - rect.left - rect.width / 2 - pageView.x) / scale + PAGE_WIDTH / 2;
+  const y = (event.clientY - rect.top - rect.height / 2 - pageView.y) / scale + PAGE_HEIGHT / 2;
   if (!clamp && (x < 0 || y < 0 || x >= PAGE_WIDTH || y >= PAGE_HEIGHT)) return null;
   return {
     x: Math.round(Math.max(0, Math.min(PAGE_WIDTH - .25, x)) * 4) / 4,
@@ -478,46 +482,123 @@ function canvasPoint(event, clamp = false) {
   };
 }
 
+function setPageView(zoom, x, y, { width, height } = viewport.getBoundingClientRect()) {
+  const scale = Math.min(width / PAGE_WIDTH, height / PAGE_HEIGHT) * zoom;
+  const maxX = Math.max(0, (PAGE_WIDTH * scale - width) / 2);
+  const maxY = Math.max(0, (PAGE_HEIGHT * scale - height) / 2);
+  pageView.zoom = zoom;
+  pageView.x = Math.max(-maxX, Math.min(maxX, x));
+  pageView.y = Math.max(-maxY, Math.min(maxY, y));
+  drawing.canvas.style.transform = zoom === 1 ? "" :
+    `translate(${pageView.x}px, ${pageView.y}px) scale(${pageView.zoom})`;
+}
+
 let bucketPointer = null;
+const touches = new Map();
+let pinch = null;
+let suppressTouchPaint = false;
+
+function pinchPair() {
+  if (touches.size < 2) return null;
+  const [first, second] = touches.values();
+  return {
+    x: (first.x + second.x) / 2,
+    y: (first.y + second.y) / 2,
+    distance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
+  };
+}
+
+function startPinch() {
+  const pair = pinchPair();
+  pinch = pair && { ...pair, view: { ...pageView } };
+}
+
+function movePinch() {
+  const next = pinchPair();
+  if (!pinch || !next) return;
+  const rect = viewport.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const zoom = Math.min(MAX_PAGE_ZOOM, Math.max(1, pinch.view.zoom * next.distance / pinch.distance));
+  const ratio = zoom / pinch.view.zoom;
+  setPageView(zoom,
+    next.x - centerX - (pinch.x - centerX - pinch.view.x) * ratio,
+    next.y - centerY - (pinch.y - centerY - pinch.view.y) * ratio, rect);
+}
 
 function clearPointerCapture() {
-  const pointerId = draft?.id ?? bucketPointer?.id;
+  const ids = new Set(touches.keys());
+  if (draft) ids.add(draft.id);
+  if (bucketPointer) ids.add(bucketPointer.id);
   bucketPointer = null;
-  if (pointerId !== undefined && viewport.hasPointerCapture(pointerId)) {
-    viewport.releasePointerCapture(pointerId);
+  touches.clear();
+  pinch = null;
+  suppressTouchPaint = false;
+  for (const id of ids) {
+    if (viewport.hasPointerCapture(id)) viewport.releasePointerCapture(id);
   }
 }
 
 function finishDraft(cancel = false) {
   if (!draft) return;
   const erasing = draft.action.tool === "eraser";
-  if (cancel) drawing.replay();
-  else drawing.actions.push(draft.action);
+  if (cancel) {
+    if (draft.started) drawing.replay();
+  } else {
+    if (!draft.started) {
+      drawing.drawSegment(draft.action, 0);
+      sound.play(draft.action.tool);
+    }
+    drawing.actions.push(draft.action);
+  }
   draft = null;
   if (!cancel) commit(erasing);
 }
 
 viewport.addEventListener("pointerdown", event => {
-  if (busy || !current || screen !== "studio" || draft || bucketPointer || event.button !== 0 || !event.isPrimary) return;
+  if (busy || turnAnimation || !current || screen !== "studio" || event.button !== 0) return;
+  if (event.pointerType === "touch") {
+    event.preventDefault();
+    viewport.setPointerCapture(event.pointerId);
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size === 2) {
+      bucketPointer = null;
+      finishDraft(true);
+      cancelAdvance();
+      suppressTouchPaint = true;
+      startPinch();
+    }
+  }
+  if (suppressTouchPaint || draft || bucketPointer || !event.isPrimary) return;
   const point = canvasPoint(event);
   if (!point || (tool === "eraser" && !drawing.hasPaint())) return;
   event.preventDefault();
-  viewport.setPointerCapture(event.pointerId);
+  if (event.pointerType !== "touch") viewport.setPointerCapture(event.pointerId);
   cancelAdvance();
   if (tool === "paint-bucket") {
     bucketPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
   } else {
     draft = {
       id: event.pointerId,
+      started: event.pointerType !== "touch",
       action: { tool, color, size: brushSize, seed: Math.random() * 2 ** 32 >>> 0, points: [point] },
     };
-    drawing.drawSegment(draft.action, 0);
-    drawing.schedule();
-    sound.play(tool);
+    if (draft.started) {
+      drawing.drawSegment(draft.action, 0);
+      drawing.schedule();
+      sound.play(tool);
+    }
   }
 });
 
 viewport.addEventListener("pointermove", event => {
+  if (touches.has(event.pointerId)) {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (suppressTouchPaint) {
+      movePinch();
+      return;
+    }
+  }
   if (draft?.id !== event.pointerId) return;
   const points = event.getCoalescedEvents?.();
   for (const sample of points?.length ? points : [event]) {
@@ -525,14 +606,25 @@ viewport.addEventListener("pointermove", event => {
     const list = draft.action.points;
     const last = list.at(-1);
     if (Math.hypot(point.x - last.x, point.y - last.y) < 1.9) continue;
+    if (!draft.started) {
+      drawing.drawSegment(draft.action, 0);
+      draft.started = true;
+    }
     list.push(point);
     drawing.drawSegment(draft.action, list.length - 1);
   }
-  drawing.schedule();
-  sound.play(draft.action.tool);
+  if (draft.started) {
+    drawing.schedule();
+    sound.play(draft.action.tool);
+  }
 });
 
 function endPointer(event) {
+  if (touches.delete(event.pointerId) && suppressTouchPaint) {
+    startPinch();
+    if (!touches.size) suppressTouchPaint = false;
+    return;
+  }
   if (draft?.id === event.pointerId) finishDraft();
   if (bucketPointer?.id !== event.pointerId) return;
   const tap = bucketPointer;
@@ -549,7 +641,10 @@ viewport.addEventListener("pointerup", endPointer);
 viewport.addEventListener("pointercancel", endPointer);
 viewport.addEventListener("lostpointercapture", endPointer);
 window.addEventListener("blur", () => { clearPointerCapture(); finishDraft(); });
-window.addEventListener("resize", updateSizeControl);
+window.addEventListener("resize", () => {
+  setPageView(pageView.zoom, pageView.x, pageView.y);
+  updateSizeControl();
+});
 window.addEventListener("pagehide", () => finishDraft());
 
 function celebrate() {
