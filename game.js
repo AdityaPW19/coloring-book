@@ -231,6 +231,7 @@ let hasCelebrated = false;
 let advanceTimer = 0;
 let tool = "crayon";
 let color = palette[0][1];
+const guide = new ColoringGuide({ desk, viewport, drawing, view: pageView, tool: () => tool, readSetting, writeSetting });
 const sizeInput = $("brush-size");
 let brushSize = Number(sizeInput.value);
 let draft = null;
@@ -266,11 +267,13 @@ function setScreen(name, focus) {
     busy = false;
     cancelAdvance();
     clearTurn();
+    guide.leave();
   }
   screen = name;
   desk.dataset.screen = name;
   for (const id of ["home", "studio", "gallery"]) $(id).inert = id !== name;
   if (focus) $(focus).focus({ preventScroll: true, focusVisible: false });
+  if (name === "studio") guide.enter();
   if (name === "gallery") showGallery();
 }
 
@@ -348,6 +351,7 @@ async function openPage({ id, step = 0 } = {}) {
       setPageView(1, 0, 0);
       if (outgoing) animateTurn(outgoing, step < 0);
       hasCelebrated = saved?.celebrated || false;
+      guide.pageOpened(asset, step, !readSetting("page", null));
       writeSetting("page", asset.id);
       $("drawing").setAttribute("aria-label", `Coloring picture: ${asset.title}`);
       $("announcement").textContent = asset.title;
@@ -426,9 +430,10 @@ function cancelAdvance() {
 }
 
 function commit(erasing = false) {
+  guide.painted(drawing.actions.at(-1));
   if (erasing) {
     if (hasCelebrated && !drawing.isComplete()) hasCelebrated = false;
-  } else if (!hasCelebrated && drawing.isComplete()) {
+  } else if (!guide.active && !hasCelebrated && drawing.isComplete()) {
     hasCelebrated = true;
     celebrate();
     advanceTimer = setTimeout(() => {
@@ -491,6 +496,7 @@ function setPageView(zoom, x, y, { width, height } = viewport.getBoundingClientR
   pageView.y = Math.max(-maxY, Math.min(maxY, y));
   drawing.canvas.style.transform = zoom === 1 ? "" :
     `translate(${pageView.x}px, ${pageView.y}px) scale(${pageView.zoom})`;
+  guide.requestRender();
 }
 
 let bucketPointer = null;
@@ -631,9 +637,13 @@ function endPointer(event) {
   bucketPointer = null;
   if (event.type !== "pointerup" || Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 18) return;
   const point = canvasPoint(event);
-  if (point && drawing.fillAt(point, color)) {
+  if (!point) return;
+  if (drawing.fillAt(point, color)) {
     sound.play("bucket");
     commit();
+  } else if (guide.active) {
+    const last = drawing.actions.at(-1);
+    if (last?.region === drawing.regionAt(point) && last?.color === color) guide.painted(last);
   }
 }
 
@@ -708,6 +718,7 @@ for (const [name, paint, rim] of palette) {
     $("palette").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", false);
     button.setAttribute("aria-pressed", true);
     updateSizeControl();
+    guide.colorPicked();
     sound.play("tap");
   });
   $("palette").append(button);
@@ -723,6 +734,7 @@ for (const button of toolButtons) {
       option.firstElementChild.src = `ui_assets/cta/${option.dataset.tool}${selected ? "-highlighted" : ""}.png`;
     }
     updateSizeControl();
+    guide.toolPicked(tool);
     sound.play("tap");
   });
 }

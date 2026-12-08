@@ -321,6 +321,34 @@ img { user-select: none; -webkit-user-drag: none; }
 .gallery-empty img { width: 34%; }
 .gallery-empty p { margin: .65em 0 0; font-size: clamp(13px, 3.8cqw, 20px); font-weight: 800; }
 .flowers { position: absolute; inset: 0; z-index: 10; width: 100%; height: 100%; pointer-events: none; }
+.coloring-guide {
+  position: absolute;
+  z-index: 11;
+  width: clamp(45px, 16cqw, 77px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  transition: left .2s ease-out, top .2s ease-out;
+}
+.coloring-guide img {
+  position: absolute;
+  top: -91%;
+  left: -21%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 21% 91%;
+  rotate: var(--guide-angle);
+  filter: drop-shadow(0 3px 2px #23406745);
+}
+.coloring-guide[data-mode="tap"] { animation: guide-tap 1s ease-in-out infinite; }
+.coloring-guide[data-target="bucket"] img { filter: drop-shadow(0 0 2px #fff8e8) drop-shadow(0 0 5px #ffdc89b0) drop-shadow(0 2px 2px #23406745); }
+.coloring-guide[data-mode="rub"] { animation: guide-rub 1.1s ease-in-out infinite; }
+.coloring-guide[data-mode="praise"] img {
+  inset: -50% auto auto -50%;
+  rotate: none;
+  transform-origin: center;
+  animation: guide-praise .9s cubic-bezier(.22,.76,.4,1) both;
+}
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @keyframes play-bob { 0%, 100% { transform: rotate(-5deg) scale(1); } 46% { transform: rotate(3deg) scale(1.12); } }
@@ -328,8 +356,16 @@ img { user-select: none; -webkit-user-drag: none; }
 @keyframes doodle-in { from { transform: scale(.38) rotate(-17deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
 @keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4%; } }
 @keyframes giggle { 0%, 100% { transform: rotate(0); } 22% { transform: translateY(-2%) rotate(-3deg); } 47% { transform: rotate(3deg); } 69% { transform: rotate(-2deg); } }
+@keyframes guide-tap { 0%, 100% { translate: 0 var(--guide-lift); } 53% { translate: 0 0; } }
+@keyframes guide-rub { 0%, 100% { translate: -16% 0; } 55% { translate: 16% -5%; } }
+@keyframes guide-praise {
+  0% { opacity: 0; transform: scale(.62) rotate(-16deg); }
+  34% { opacity: 1; transform: scale(1.16) rotate(7deg); }
+  57%, 84% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: translateY(-12%) scale(.94); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
-  .play, .gallery-sun, .desk[data-screen="home"] .title img { animation: none; }
+  .play, .gallery-sun, .desk[data-screen="home"] .title img, .coloring-guide[data-mode], .coloring-guide[data-mode="praise"] img { animation: none; }
 }

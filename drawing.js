@@ -194,11 +194,15 @@ class DrawingPage {
     this.paintContext.putImageData(image, left, top);
   }
 
-  fillAt(point, color) {
-    if (!this.page) return false;
+  regionAt(point) {
     const x = Math.floor(point.x);
     const y = Math.floor(point.y);
-    const id = this.page.labels[y * PAGE_WIDTH + x];
+    return this.page?.labels[y * PAGE_WIDTH + x];
+  }
+
+  fillAt(point, color) {
+    const id = this.regionAt(point);
+    if (!id) return false;
     if (!this.page.regions[id] || this.page.regions[id].edge) return false;
     const previous = this.actions.at(-1);
     if (previous?.region === id && previous.color === color) return false;
